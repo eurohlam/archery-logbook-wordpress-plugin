@@ -489,7 +489,7 @@ jQuery.fn.getBowsWithDetails = function(archerId, parentDiv) {
         });
     } //getBowsWithDetails
 
-    jQuery.fn.getBowsAsDropdown = function(archerId, parentDiv) {
+    jQuery.fn.getBowsAsDropdown = function(archerId, parentDiv, isRequired = true, selectedBowId) {
         jQuery.ajax({
             url: "/wp-admin/admin-ajax.php",
             type: "POST",
@@ -505,15 +505,16 @@ jQuery.fn.getBowsWithDetails = function(archerId, parentDiv) {
                 var select = jQuery('<select>')
                     .addClass('form-select')
                     .attr({'id': 'bowList'})
-                    .attr({'required': 'true'})
-                    .append('<option value="" selected>Select the bow</option>');
+                    .attr({'required': isRequired})
+                    .append('<option value=""' + (!selectedBowId ? ' selected' : '') + '>Select the bow</option>');
                 jQuery.each(data, function (i, bow) {
-                    select.append('<option value="' + bow.id + '">' + bow.name + ' : ' + bow.type + '</option>');
+                    var selected = (selectedBowId && String(selectedBowId) === String(bow.id)) ? ' selected' : '';
+                    select.append('<option value="' + bow.id + '"' + selected + '>' + bow.name + ' : ' + bow.type + '</option>');
                 });
                 var div = jQuery('<div>')
                     .addClass('form-floating')
                     .append(select)
-                    .append('<label for="bowList"><i class="bi bi-arrow-bar-right"></i> Bow name<span style="color:red">*</span></label>');
+                    .append('<label for="bowList"><i class="bi bi-arrow-bar-right"></i> Bow name' + (isRequired ? '<span style="color:red">*</span>' : '') + '</label>');
                 parentDiv.html(div);
             },
             error: function() {
@@ -728,12 +729,21 @@ jQuery.fn.postNewRound = function(archerId, bowId, distance, targetFace, scoreTa
 
                 var history = jQuery('<div>').addClass('container');
 
+                var distanceVal = distance || '';
+                var targetFaceVal = targetFace || '';
+                var bowIdVal = bowId || '';
+                var distanceArg = "'" + String(distanceVal).replace(/'/g, "\\'") + "'";
+                var targetFaceArg = "'" + String(targetFaceVal).replace(/'/g, "\\'") + "'";
+                var bowIdArg = bowIdVal ? String(bowIdVal) : "''";
+                var filterCallArgs = size + ', ' + distanceArg + ', ' + targetFaceArg + ', ' + bowIdArg;
+                var hasActiveFilters = !!(distanceVal || targetFaceVal || bowIdVal);
+
                 var filters = jQuery('<p class="d-inline-flex gap-1">' +
-                    '<a class="btn btn-link" data-bs-toggle="collapse" href="#filterRounds"  role="button" aria-expanded="false" aria-controls="filterRounds">' +
+                    '<a class="btn btn-link" data-bs-toggle="collapse" href="#filterRounds"  role="button" aria-expanded="' + hasActiveFilters + '" aria-controls="filterRounds">' +
                     '    Filters' +
                     '</a>' +
                     '</p>' +
-                    '<div class="card mb-3 collapse" id="filterRounds">' +
+                    '<div class="card mb-3 collapse' + (hasActiveFilters ? ' show' : '') + '" id="filterRounds">' +
                     '<div class="card-header">' +
                     '    <h5 class="mb-0">Filter Rounds</h5>' +
                     '</div>' +
@@ -742,19 +752,19 @@ jQuery.fn.postNewRound = function(archerId, bowId, distance, targetFace, scoreTa
                     '    <div class="row g-3">' +
                     '    <div class="col-md-4">' +
                     '        <div class="form-floating">' +
-                    '            <input id="roundDistance" class="form-control" type="text" placeholder="Distance" />' +
+                    '            <input id="roundDistance" class="form-control" type="text" placeholder="Distance" value="' + String(distanceVal).replace(/"/g, '&quot;') + '" />' +
                     '            <label for="roundDistance"><i class="bi bi-binoculars"></i> Distance</label>' +
                     '       </div>' +
                     '    </div>' +
                     '    <div class="col-md-4">' +
                     '       <div class="form-floating">' +
                     '            <select id="roundTargetFace" class="form-select">' +
-                    '                <option value="" selected>Select a target face</option>' +
-                    '                <option value="122cm">122 cm</option>' +
-                    '                <option value="80cm">80 cm</option>' +
-                    '                <option value="60cm">60 cm</option>' +
-                    '                <option value="40cm">40 cm</option>' +
-                    '                <option value="Multi-spot">Multi-spot</option>' +
+                    '                <option value=""' + (!targetFaceVal ? ' selected' : '') + '>Select a target face</option>' +
+                    '                <option value="122cm"' + (targetFaceVal === '122cm' ? ' selected' : '') + '>122 cm</option>' +
+                    '                <option value="80cm"' + (targetFaceVal === '80cm' ? ' selected' : '') + '>80 cm</option>' +
+                    '                <option value="60cm"' + (targetFaceVal === '60cm' ? ' selected' : '') + '>60 cm</option>' +
+                    '                <option value="40cm"' + (targetFaceVal === '40cm' ? ' selected' : '') + '>40 cm</option>' +
+                    '                <option value="Multi-spot"' + (targetFaceVal === 'Multi-spot' ? ' selected' : '') + '>Multi-spot</option>' +
                     '            </select>' +
                     '            <label for="roundTargetFace"><i class="bi bi-bullseye"></i> Target face</label>' +
                     '        </div>' +
@@ -775,19 +785,19 @@ jQuery.fn.postNewRound = function(archerId, bowId, distance, targetFace, scoreTa
                     '</form>' +
                     '<script>' +
                     '  jQuery(document).ready(function () {' +
-                    '    jQuery.fn.getBowsAsDropdown(' + archerId + ', jQuery("div#filterRoundsBowListDiv"));' +
+                    '    jQuery.fn.getBowsAsDropdown(' + archerId + ', jQuery("div#filterRoundsBowListDiv"), false, ' + bowIdArg + ');' +
                     '    jQuery("#filterRoundsForm").submit(function(event){' +
                     '        var distance = jQuery("#roundDistance").val();' +
                     '        var targetFace = jQuery("#roundTargetFace").val();' +
                     '        var bowId = jQuery("#bowList").val();' +
-                    '        jQuery.fn.getRoundsAsTables(' + archerId + ',jQuery("#roundsHistoryDiv"), ' + page + ', ' + size + ', distance, targetFace, bowId);' +
+                    '        jQuery.fn.getRoundsAsTables(' + archerId + ',jQuery("#roundsHistoryDiv"), 0, ' + size + ', distance, targetFace, bowId);' +
                     '        return false;' +
-                    '    });' +                    
+                    '    });' +
                     '    jQuery("#clearFilters").click(function(event){' +
                     '        jQuery("#roundDistance").val("");' +
                     '        jQuery("#roundTargetFace").val("");' +
                     '        jQuery("#bowList").val("");' +
-                    '        jQuery.fn.getRoundsAsTables(' + archerId + ',jQuery("#roundsHistoryDiv"), ' + page + ', ' + size + ');' +
+                    '        jQuery.fn.getRoundsAsTables(' + archerId + ',jQuery("#roundsHistoryDiv"), 0, ' + size + ');' +
                     '        return false;' +
                     '    });' +
                     '  });' +
@@ -919,20 +929,20 @@ jQuery.fn.postNewRound = function(archerId, bowId, distance, targetFace, scoreTa
                         '  <li class="page-item active"><a class="page-link link-dark bg-success" href="#">' + (page + 1) + '</a></li>';
                     } else {
                         paginationNav = paginationNav + '  <li class="page-item">' +
-                        '    <a class="page-link link-dark" aria-label="Previous" href="#" onClick="jQuery.fn.getRoundsAsTables(' + archerId + ',jQuery(\'#roundsHistoryDiv\'),' + (page - 1) + ')">' +
+                        '    <a class="page-link link-dark" aria-label="Previous" href="#" onClick="jQuery.fn.getRoundsAsTables(' + archerId + ',jQuery(\'#roundsHistoryDiv\'),' + (page - 1) + ', ' + filterCallArgs + ')">' +
                         '      <span aria-hidden="true">&laquo;</span>' +
                         '     </a>' +
                         '  </li>';
                         for (let i = (page >= 4 ? page - 4 : 0); i < page; i++) {
                             paginationNav = paginationNav +
-                            '  <li class="page-item"><a class="page-link link-dark" href="#" onClick="jQuery.fn.getRoundsAsTables(' + archerId + ',jQuery(\'#roundsHistoryDiv\'),' + i + ')">' + (i + 1) + '</a></li>';
+                            '  <li class="page-item"><a class="page-link link-dark" href="#" onClick="jQuery.fn.getRoundsAsTables(' + archerId + ',jQuery(\'#roundsHistoryDiv\'),' + i + ', ' + filterCallArgs + ')">' + (i + 1) + '</a></li>';
                         }
                         paginationNav = paginationNav +
                         '  <li class="page-item active"><a class="page-link link-dark bg-success" href="#">' + (page + 1) + '</a></li>';
                     }
                     for (let i = (page + 1); (i <= 4) && (i < data.totalPages); i++) {
                         paginationNav = paginationNav +
-                        '  <li class="page-item"><a class="page-link link-dark" href="#" onClick="jQuery.fn.getRoundsAsTables(' + archerId + ',jQuery(\'#roundsHistoryDiv\'),' + i + ')">' + (i + 1) + '</a></li>';
+                        '  <li class="page-item"><a class="page-link link-dark" href="#" onClick="jQuery.fn.getRoundsAsTables(' + archerId + ',jQuery(\'#roundsHistoryDiv\'),' + i + ', ' + filterCallArgs + ')">' + (i + 1) + '</a></li>';
                     }
 
                     if (data.isLastPage) {
@@ -947,7 +957,7 @@ jQuery.fn.postNewRound = function(archerId, bowId, distance, targetFace, scoreTa
                     } else {
                         paginationNav = paginationNav +
                         '  <li class="page-item">' +
-                        '    <a class="page-link link-dark" aria-label="Next" href="#" onClick="jQuery.fn.getRoundsAsTables(' + archerId + ',jQuery(\'#roundsHistoryDiv\'),' + (page + 1) + ')">' +
+                        '    <a class="page-link link-dark" aria-label="Next" href="#" onClick="jQuery.fn.getRoundsAsTables(' + archerId + ',jQuery(\'#roundsHistoryDiv\'),' + (page + 1) + ', ' + filterCallArgs + ')">' +
                         '       <span aria-hidden="true">&raquo;</span>' +
                         '    </a>' +
                         '   </li>' +
