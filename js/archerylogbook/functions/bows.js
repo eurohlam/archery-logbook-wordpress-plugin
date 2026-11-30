@@ -260,7 +260,7 @@
         });
     } //getBowsWithDetails
 
-    jQuery.fn.getBowsAsDropdown = function(archerId, parentDiv) {
+    jQuery.fn.getBowsAsDropdown = function(archerId, parentDiv, isRequired = true, selectedBowId) {
         jQuery.ajax({
             url: "/wp-admin/admin-ajax.php",
             type: "POST",
@@ -276,15 +276,16 @@
                 var select = jQuery('<select>')
                     .addClass('form-select')
                     .attr({'id': 'bowList'})
-                    .attr({'required': 'true'})
-                    .append('<option value="" selected>Select the bow</option>');
+                    .attr({'required': isRequired})
+                    .append('<option value=""' + (!selectedBowId ? ' selected' : '') + '>Select the bow</option>');
                 jQuery.each(data, function (i, bow) {
-                    select.append('<option value="' + bow.id + '">' + bow.name + ' : ' + bow.type + '</option>');
+                    var selected = (selectedBowId && String(selectedBowId) === String(bow.id)) ? ' selected' : '';
+                    select.append('<option value="' + bow.id + '"' + selected + '>' + bow.name + ' : ' + bow.type + '</option>');
                 });
                 var div = jQuery('<div>')
                     .addClass('form-floating')
                     .append(select)
-                    .append('<label for="bowList"><i class="bi bi-arrow-bar-right"></i> Bow name<span style="color:red">*</span></label>');
+                    .append('<label for="bowList"><i class="bi bi-arrow-bar-right"></i> Bow name' + (isRequired ? '<span style="color:red">*</span>' : '') + '</label>');
                 parentDiv.html(div);
             },
             error: function() {
